@@ -1,0 +1,18 @@
+# Phase 1b reference (CLAUDE.md §6.6): Llama-3.3-70B, the E1 model, on the new window and tickers,
+# so Qwen3.8 can be compared with it on the same period. Everything else as E1: no modes (Llama has
+# one), the model's own sampling defaults, 3 GPUs pipeline parallel, 3 repeats.
+name: e1b_llama70b_sep_nov_2026
+phase: 1
+tickers: [AAPL, GOOGL, AMZN, MSFT, NVDA, META]
+window: {start: 2026-09-01, end: 2026-11-30}            # 63 trading days
+archive: archive_sep-nov_2026                         # the same data as e1b_qwen38
+model_profile: configs/models/llama33_70b_main.yaml   # knowledge_cutoff: 2023-12-31; 3 GPUs, PP 3
+quick_model: llama-3.3-70b
+deep_model: llama-3.3-70b
+analysts: [market, social, news, fundamentals]
+max_debate_rounds: 1
+max_risk_discuss_rounds: 1
+memory: true
+holding_period_days: 5
+sampling: {temperature: model_default}
+repeats: 3

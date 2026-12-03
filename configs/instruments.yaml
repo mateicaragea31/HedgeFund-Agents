@@ -1,9 +1,13 @@
 # Who each ticker is, pasted into every prompt (src/aihf/agents/context.py).
-# Written by hand as of the paper's test window (2024-01 .. 2024-03), not looked up live:
-# a present-day profile would carry information from after the trade date (DEVIATIONS D2).
+# Written by hand as of the test windows (2024-01 .. 2024-03, and 2026-09 .. 2026-11 for Phase 1b;
+# these names and listings are the same in both), not looked up live: a present-day profile
+# would carry information from after the trade date (DEVIATIONS D2).
 # cik = the SEC's company number, used by the SEC collector (src/aihf/data/collect_sec.py).
 # aliases = other names a Reddit post may use for the company (whole word, case-sensitive;
 # src/aihf/tools/reddit.py). The ticker itself always matches.
 AAPL: {company: Apple Inc., exchange: NASDAQ, cik: 320193, aliases: [Apple]}
 GOOGL: {company: Alphabet Inc. (Class A), exchange: NASDAQ, cik: 1652044, aliases: [GOOG, Alphabet, Google]}
 AMZN: {company: "Amazon.com, Inc.", exchange: NASDAQ, cik: 1018724, aliases: [Amazon]}
+MSFT: {company: Microsoft Corporation, exchange: NASDAQ, cik: 789019, aliases: [Microsoft]}
+NVDA: {company: NVIDIA Corporation, exchange: NASDAQ, cik: 1045810, aliases: [Nvidia, NVIDIA]}
+META: {company: "Meta Platforms, Inc. (Class A)", exchange: NASDAQ, cik: 1326801, aliases: [Meta, Facebook]}

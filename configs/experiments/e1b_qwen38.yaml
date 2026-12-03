@@ -5,7 +5,8 @@
 name: e1b_qwen38_sep_nov_2026
 phase: 1
 tickers: [AAPL, GOOGL, AMZN, MSFT, NVDA, META]
-window: {start: 2026-09-01, end: 2026-11-30}
+window: {start: 2026-09-01, end: 2026-11-30}            # 63 trading days
+archive: archive_sep-nov_2026                         # its own data folder, so E1's stays untouched
 model_profile: configs/models/qwen38_27b.yaml        # released 2026-08-13 (used as knowledge_cutoff); 1 GPU
 quick_model: qwen3.8-27b
 deep_model: qwen3.8-27b

@@ -27,8 +27,10 @@ from aihf.data.prices import PRICE_COLUMNS, price_file
 logger = logging.getLogger(__name__)
 
 # Trading-day counts we know for sure, used to catch missing days. The paper window:
-# 2024-01-02 .. 2024-03-28 has 61 trading days (CLAUDE.md §2.1).
-KNOWN_TRADING_DAYS = {("2024-01-02", "2024-03-28"): 61}
+# 2024-01-02 .. 2024-03-28 has 61 trading days (CLAUDE.md §2.1). Phase 1b's window:
+# 2026-09-01 .. 2026-11-30 has 63 (weekdays minus Labor Day 09-07 and Thanksgiving 11-26;
+# the half day 11-27 trades).
+KNOWN_TRADING_DAYS = {("2024-01-02", "2024-03-28"): 61, ("2026-09-01", "2026-11-30"): 63}
 
 # yfinance column → our column
 YAHOO_COLUMNS = {

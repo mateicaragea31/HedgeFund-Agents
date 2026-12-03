@@ -6,7 +6,6 @@ Sentiment Analysts) and FRED macro series (News Analyst); StockTwits is still th
 inherited from GapSource (DEVIATIONS D4).
 """
 
-import os
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -20,6 +19,7 @@ from aihf.data.pit import NEW_YORK, decision_cutoff
 from aihf.data.prices import coverage, load_bars
 from aihf.data.reddit import SUBREDDITS, load_posts, missing_months
 from aihf.data.sec import days_before, facts_known_at, form4_known_at, read_meta
+from aihf.paths import DEFAULT_ARCHIVE, archive_root
 from aihf.tools.macro import macro_report, resolve_series_id, window_start
 from aihf.tools.market import indicator_window, stock_data_csv, verified_snapshot
 from aihf.tools.news import (
@@ -41,9 +41,9 @@ class ArchiveSource(GapSource):
         self.instruments = instruments if instruments is not None else load_instruments()
 
     @classmethod
-    def from_env(cls) -> "ArchiveSource":
-        """The archive under $AIHF_DATA/archive."""
-        return cls(Path(os.environ["AIHF_DATA"]) / "archive")
+    def from_env(cls, name: str = DEFAULT_ARCHIVE) -> "ArchiveSource":
+        """The archive under $AIHF_DATA/<name> (default: the paper window's, see aihf.paths)."""
+        return cls(archive_root(name))
 
     def _bars(self, symbol: str, curr_date: str) -> pd.DataFrame | str:
         """The bars known at the decision cutoff of `curr_date`, or a gap note saying why not.

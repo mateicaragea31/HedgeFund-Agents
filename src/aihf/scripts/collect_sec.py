@@ -18,6 +18,7 @@ from pathlib import Path
 
 from aihf.agents.context import load_instruments
 from aihf.data.collect_sec import SecDataError, collect, user_agent
+from aihf.paths import DEFAULT_ARCHIVE, archive_root
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -27,7 +28,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tickers", nargs="+", required=True, help="e.g. AAPL GOOGL AMZN (CIKs in configs/instruments.yaml)")
     p.add_argument("--form4-start", default="2023-01-01", help="first Form 4 filing date to archive")
     p.add_argument("--form4-end", default="2024-06-28", help="last Form 4 filing date to archive")
-    p.add_argument("--root", type=Path, help="archive folder (default: $AIHF_DATA/archive)")
+    p.add_argument("--archive", default=DEFAULT_ARCHIVE,
+                   help="data folder under $AIHF_DATA (default: archive = the paper window's)")
+    p.add_argument("--root", type=Path, help="full archive path instead of --archive")
     p.add_argument("--force", action="store_true", help="download again even if the folder exists")
     p.add_argument("--dry-run", action="store_true", help="only print what would be done")
     args = p.parse_args(argv)
@@ -35,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.root is None:
         if not os.environ.get("AIHF_DATA"):
             p.error("set AIHF_DATA (e.g. in ~/.bashrc) or pass --root")
-        args.root = Path(os.environ["AIHF_DATA"]) / "archive"
+        args.root = archive_root(args.archive)
     try:
         user_agent()
     except SecDataError as exc:

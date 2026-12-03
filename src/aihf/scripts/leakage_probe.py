@@ -25,6 +25,7 @@ from aihf.config import REPO, load_model
 from aihf.leakage.questions import build_questions
 from aihf.leakage.scoring import score_rows, summarize
 from aihf.llm import JsonlCallLog, make_chat_model
+from aihf.paths import DEFAULT_ARCHIVE, archive_root
 
 logger = logging.getLogger("leakage_probe")
 
@@ -84,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     # 2024-06-28), and twice the reports and weeks of the paper window alone, for statistical power.
     p.add_argument("--test-window", nargs=2, default=["2024-01-02", "2024-06-28"])
     p.add_argument("--control-window", nargs=2, default=["2023-01-03", "2023-06-30"])
+    p.add_argument("--archive", default=DEFAULT_ARCHIVE, help="data folder under $AIHF_DATA (default: archive)")
     p.add_argument("--out", type=Path, help="default: results/leakage/<model name>")
     p.add_argument("--dry-run", action="store_true", help="build and show the questions, ask nothing")
     p.add_argument("--rescore", action="store_true",
@@ -99,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
 
     model = load_model(REPO / args.model if not args.model.is_absolute() else args.model)
     out = args.out or REPO / "results" / "leakage" / model.name
-    root = Path(os.environ["AIHF_DATA"]) / "archive"
+    root = archive_root(args.archive)
     windows = {"test": tuple(args.test_window), "control": tuple(args.control_window)}
     if args.rescore:
         # The questions are rebuilt from the archive (so new baselines apply) and matched to the

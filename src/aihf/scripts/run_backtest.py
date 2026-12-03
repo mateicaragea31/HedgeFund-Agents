@@ -30,6 +30,7 @@ from aihf.data.prices import price_file
 from aihf.llm import JsonlCallLog
 from aihf.llm.roles import make_role_models
 from aihf.memory import DecisionLog, settle_pending
+from aihf.paths import archive_root
 from aihf.scripts.run_cell import git_info
 
 logger = logging.getLogger("run_backtest")
@@ -64,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     experiment, model = load_experiment(experiment_path)  # refuses a too-late knowledge cutoff
     if not 0 <= args.repeat < experiment.repeats:
         p.error(f"--repeat must be in 0..{experiment.repeats - 1} for {experiment.name}")
-    archive = Path(os.environ["AIHF_DATA"]) / "archive"
+    archive = archive_root(experiment.archive)
     missing = [t for t in experiment.tickers if not price_file(archive, t).exists()]
     if missing:
         p.error(f"no price file for {missing} under {archive}")

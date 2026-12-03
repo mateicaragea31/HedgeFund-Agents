@@ -188,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         p.error(f"{args.date} is outside the window {experiment.window.start}..{experiment.window.end}")
     if not os.environ.get("AIHF_DATA"):
         p.error("set AIHF_DATA (e.g. in ~/.bashrc)")
-    archive = ArchiveSource.from_env()
+    archive = ArchiveSource.from_env(experiment.archive)
     cov = coverage(archive.root, ticker)
     if cov is None:
         p.error(f"{ticker} has no price file under {archive.root}")

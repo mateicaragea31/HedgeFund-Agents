@@ -21,6 +21,7 @@ from aihf.backtest.evaluation import METRICS, evaluate_runs, save
 from aihf.backtest.plan import trade_dates
 from aihf.backtest.simulator import MAPPINGS, SimConfig
 from aihf.config import REPO
+from aihf.paths import DEFAULT_ARCHIVE, archive_root
 
 logger = logging.getLogger("evaluate")
 
@@ -50,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(names) != 1:
         p.error(f"the runs belong to different experiments: {names}")
     experiment = next(iter(metas.values()))["experiment"]
-    archive = Path(os.environ["AIHF_DATA"]) / "archive"
+    archive = archive_root(experiment.get("archive", DEFAULT_ARCHIVE))
     tickers = experiment["tickers"]
     dates = trade_dates(archive, tickers[0], experiment["window"]["start"], experiment["window"]["end"])
     label = args.label or (f"{experiment['name']}_{args.mapping}_{args.short_mode}_{args.cost_bps:g}bps")

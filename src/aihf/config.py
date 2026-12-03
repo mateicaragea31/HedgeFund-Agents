@@ -86,6 +86,8 @@ class ExperimentConfig(_Strict):
     max_tokens: int = 4096
     # Per role: analysts, researchers, trader, risk debaters and reflection use the quick model;
     # the Research Manager and Portfolio Manager use the deep one (upstream's split, PAPER_AUDIT).
+    # The data folder under $AIHF_DATA (aihf.paths): "archive" = the paper window (E1).
+    archive: str = "archive"
     quick_settings: RoleSettings = RoleSettings()
     deep_settings: RoleSettings = RoleSettings()
 
