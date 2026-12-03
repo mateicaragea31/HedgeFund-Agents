@@ -6,6 +6,8 @@ Source: github.com/TauricResearch/TradingAgents, commit 35543d0 (v0.5.1), Apache
 Changes from upstream (and only these):
 - `get_language_instruction()` is left out: it returns "" for English, our only language.
 - NEWS_SYSTEM: the get_prediction_markets sentence is removed (DEVIATIONS D3).
+- SENTIMENT_SYSTEM: the news block is labelled "EODHD financial news", not "Yahoo Finance",
+  because that is where our company news comes from (DEVIATIONS D17).
 
 Placeholders in {braces} are filled by the agents with ChatPromptTemplate.partial(), which
 inserts text as-is: braces inside fetched data are never read as placeholders.
@@ -95,7 +97,7 @@ SENTIMENT_SYSTEM = """You are a financial market sentiment analyst. Your task is
 
 ## Data sources (pre-fetched, in this prompt)
 
-### News headlines — Yahoo Finance, past 7 days
+### News headlines — EODHD financial news, past 7 days
 Institutional framing. Fact-driven, slower-moving signal.
 
 <start_of_news>
