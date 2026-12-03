@@ -25,6 +25,10 @@ vllm:                                    # flags for `vllm serve` (vLLM 0.23.0, 
   tensor_parallel_size: 1                # 52 GB of weights fit on one 80 GB GPU
   max_model_len: 65536
   gpu_memory_utilization: 0.90
+  # At most 32 conversations at once (the runner uses ~15). vLLM's default (1024) is refused: each
+  # running conversation needs one "Mamba" block for the linear-attention layers' state, and one
+  # H100 holds only 342 next to the weights (job 315817 crashed with exactly that message).
+  max_num_seqs: 32
   enable_prefix_caching: true
   structured_outputs_config: {backend: xgrammar, disable_any_whitespace: true}   # same as Llama: no free whitespace in forms
   enable_auto_tool_choice: true
