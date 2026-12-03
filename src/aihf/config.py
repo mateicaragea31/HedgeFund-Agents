@@ -40,6 +40,11 @@ class ModelConfig(_Strict):
     hardware: ModelHardware
     vllm: dict
     chat_template_source: dict | None = None
+    # Request settings per mode, as the model card recommends them, sent with every request of a
+    # role that uses the mode. E.g. Qwen3.8: {"think": {"chat_template_kwargs":
+    # {"enable_thinking": true}, "temperature": 1.0, ...}, "no_think": {...}}. Empty for models
+    # with one mode only (Llama): their requests carry no extra settings.
+    modes: dict[str, dict] = {}
 
 
 class Window(_Strict):
@@ -49,6 +54,14 @@ class Window(_Strict):
 
 class Sampling(_Strict):
     temperature: Literal["model_default"] | float = "model_default"
+
+
+class RoleSettings(_Strict):
+    """How one role (the quick or the deep model) asks: in which of the model's modes, and with
+    which answer cap. Defaults = plain requests capped at the experiment's max_tokens (E1)."""
+
+    mode: str | None = None  # a key of the model yaml's `modes`, e.g. "think"
+    max_tokens: int | None = None  # None = the experiment's max_tokens
 
 
 class ExperimentConfig(_Strict):
@@ -71,6 +84,10 @@ class ExperimentConfig(_Strict):
     # Cap on every answer's length (tokens). Normal answers stay under ~1,500; the cap stops a
     # runaway reply (a 70B form once ran for an hour) and makes it fall back to plain text.
     max_tokens: int = 4096
+    # Per role: analysts, researchers, trader, risk debaters and reflection use the quick model;
+    # the Research Manager and Portfolio Manager use the deep one (upstream's split, PAPER_AUDIT).
+    quick_settings: RoleSettings = RoleSettings()
+    deep_settings: RoleSettings = RoleSettings()
 
     @model_validator(mode="after")
     def _check(self):
@@ -103,7 +120,16 @@ def load_experiment(path: Path) -> tuple[ExperimentConfig, ModelConfig]:
     experiment = ExperimentConfig.model_validate(_read_yaml(path))
     model = load_model(REPO / experiment.model_profile)
     check_knowledge_cutoff(experiment, model)
+    check_modes(experiment, model)
     return experiment, model
+
+
+def check_modes(experiment: ExperimentConfig, model: ModelConfig) -> None:
+    """Refuse a role mode that the model yaml doesn't define (a typo would silently mean "none")."""
+    for role, settings in (("quick", experiment.quick_settings), ("deep", experiment.deep_settings)):
+        if settings.mode is not None and settings.mode not in model.modes:
+            raise ValueError(f"{role}_settings.mode {settings.mode!r} is not one of {model.name}'s "
+                             f"modes {sorted(model.modes)}")
 
 
 def check_knowledge_cutoff(experiment: ExperimentConfig, model: ModelConfig) -> None:

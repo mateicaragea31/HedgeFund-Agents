@@ -26,12 +26,12 @@ cd "$AIHF_WS/AI_HedgeFund"
 
 TICKER=${TICKER:-AAPL}
 DATE=${DATE:-2024-01-10}
-EXPERIMENT=configs/experiments/e0_dev.yaml
+EXPERIMENT=${EXPERIMENT:-configs/experiments/e0_dev.yaml}
 SERVE_SIF=$AIHF_LAB/containers/vllm_v4.sif           # lab image, read-only use
 AGENTS_SIF=$AIHF_STORE/containers/python312.sif
 AGENTS_ENV=$AIHF_STORE/envs/agents
-MODEL_DIR=$AIHF_LAB/.cache/hub/models--meta-llama--Meta-Llama-3.1-8B-Instruct/snapshots/0e9e39f249a16976918f6564b8830bc894c89659
-SERVED_NAME=llama-3.1-8b                              # must match `name` in configs/models/llama31_8b_dev.yaml
+# Model path, name and every vLLM flag come from the experiment's model yaml.
+eval "$(apptainer exec "$AGENTS_SIF" "$AGENTS_ENV/bin/python" -m aihf.scripts.model_env "$EXPERIMENT")"
 export HF_HOME=$AIHF_STORE/hf                         # never the lab space
 export HF_HUB_OFFLINE=1                               # load only the pinned snapshot, never download
 export NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1
@@ -43,7 +43,8 @@ export AIHF_GIT_COMMIT=$(git rev-parse HEAD)
 if [ -z "$(git status --porcelain --untracked-files=no)" ]; then export AIHF_GIT_CLEAN=1; else export AIHF_GIT_CLEAN=0; fi
 
 echo "== job $SLURM_JOB_ID on $(hostname), commit ${AIHF_GIT_COMMIT:0:7} (clean=$AIHF_GIT_CLEAN), $(date -Is)"
-echo "== cell: $TICKER on $DATE, experiment $EXPERIMENT"
+echo "== cell: $TICKER on $DATE, experiment $EXPERIMENT, model $SERVED_NAME"
+echo "== vLLM flags: ${VLLM_ARGS[*]}"
 nvidia-smi -L
 
 echo "== sha256 of the serving image (15 GB, takes under a minute)"
@@ -61,19 +62,11 @@ apptainer exec "$AGENTS_SIF" "$AGENTS_ENV/bin/python" -m aihf.scripts.run_cell \
   --experiment "$EXPERIMENT" --ticker "$TICKER" --date "$DATE" --dry-run
 
 echo "== starting vLLM on port $PORT (log: $VLLM_LOG)"
-# --structured-outputs-config: no whitespace between JSON tokens in forced forms. It is a server
-# setting (vLLM's engines ignore the per-request field; job 289033), and needs a named backend.
+# Every server flag (parser, chat template, structured-outputs setting, ...) comes from the model
+# yaml's `vllm:` section via aihf.scripts.model_env (VLLM_ARGS), never from this script.
 apptainer exec --nv "$SERVE_SIF" vllm serve "$MODEL_DIR" \
-  --served-model-name "$SERVED_NAME" \
-  --dtype bfloat16 \
-  --tensor-parallel-size 1 \
-  --max-model-len 65536 \
-  --gpu-memory-utilization 0.90 \
-  --enable-prefix-caching \
-  --structured-outputs-config '{"backend": "xgrammar", "disable_any_whitespace": true}' \
-  --enable-auto-tool-choice --tool-call-parser llama3_json \
-  --chat-template configs/templates/tool_chat_template_llama3.1_json.jinja \
-  --seed 0 --host 127.0.0.1 --port "$PORT" > "$VLLM_LOG" 2>&1 &
+  --served-model-name "$SERVED_NAME" "${VLLM_ARGS[@]}" \
+  --host 127.0.0.1 --port "$PORT" > "$VLLM_LOG" 2>&1 &
 VLLM_PID=$!
 trap 'kill $VLLM_PID 2>/dev/null || true; wait $VLLM_PID 2>/dev/null || true' EXIT
 

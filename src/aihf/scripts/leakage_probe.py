@@ -131,8 +131,11 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     (out / "questions.jsonl").write_text("".join(json.dumps(q.to_dict()) + "\n" for q in questions))
     (out / "llm_log.jsonl").unlink(missing_ok=True)
+    # No thinking: the probe asks what the model knows, in a 20-token answer. A model with modes
+    # (Qwen3.8) is asked in its no_think mode, at temperature 0 like every model.
+    mode = {k: v for k, v in model.modes.get("no_think", {}).items() if k != "temperature"}
     llm = make_chat_model(args.backend_url, model.name, temperature=0, max_tokens=20,
-                          callbacks=[JsonlCallLog(out / "llm_log.jsonl")])
+                          extra_body=mode or None, callbacks=[JsonlCallLog(out / "llm_log.jsonl")])
     scored = score_rows(ask_all(llm, questions))
     scored.to_json(out / "answers.jsonl", orient="records", lines=True)
     summary = summarize(scored)

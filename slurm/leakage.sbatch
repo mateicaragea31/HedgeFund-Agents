@@ -2,10 +2,12 @@
 # §6.2 leakage probe: serve one model, ask it the probe questions (no tools), score them.
 # Output: results/leakage/<served name>/{questions,answers,llm_log}.jsonl, summary.csv, meta.json
 #
-# Submit from FEP (MODEL=dev is the default; the 70B needs 3 GPUs, asked for on the command line):
+# Submit from FEP (MODEL=dev is the default; MODEL may also be any configs/models/*.yaml;
+# ask for as many GPUs as the yaml's TP x PP on the command line):
 #   cd $AIHF_WS/AI_HedgeFund && mkdir -p logs
 #   sbatch slurm/leakage.sbatch                                        # Llama-3.1-8B, 1 GPU
 #   sbatch --gres=gpu:3 --export=ALL,MODEL=70b slurm/leakage.sbatch    # Llama-3.3-70B, 3 GPUs
+#   sbatch --partition=dgxh100 --export=ALL,MODEL=configs/models/qwen38_27b.yaml slurm/leakage.sbatch
 # (at most 3 GPUs per job for the student account: the 70B runs pipeline parallel, see its yaml)
 # Add --partition=dgxh100 to use the H100s, --exclude=<node> to avoid a broken node.
 #
@@ -27,26 +29,22 @@ cd "$AIHF_WS/AI_HedgeFund"
 
 MODEL=${MODEL:-dev}
 case "$MODEL" in
-  dev)
-    MODEL_CONFIG=configs/models/llama31_8b_dev.yaml
-    MODEL_DIR=$AIHF_LAB/.cache/hub/models--meta-llama--Meta-Llama-3.1-8B-Instruct/snapshots/0e9e39f249a16976918f6564b8830bc894c89659
-    SERVED_NAME=llama-3.1-8b; TP=1; PP=1; WAIT_MIN=10 ;;
-  70b)
-    MODEL_CONFIG=configs/models/llama33_70b_main.yaml
-    MODEL_DIR=$AIHF_LAB/.cache/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b
-    SERVED_NAME=llama-3.3-70b; TP=1; PP=3; WAIT_MIN=40 ;;   # 140 GB of weights from network storage
-  *) echo "MODEL must be dev or 70b"; exit 1 ;;
+  dev) MODEL_CONFIG=configs/models/llama31_8b_dev.yaml ;;
+  70b) MODEL_CONFIG=configs/models/llama33_70b_main.yaml ;;
+  *)   MODEL_CONFIG=$MODEL ;;                          # a model yaml
 esac
-
-GPUS=$(nvidia-smi -L | wc -l)
-if [ "$GPUS" -ne $(( TP * PP )) ]; then
-  echo "STOP: $MODEL needs $(( TP * PP )) GPU(s) but this job has $GPUS. For 70b submit with --gres=gpu:3."
-  exit 1
-fi
+WAIT_MIN=40                                           # a 70B from network storage needs up to ~30 min
 
 SERVE_SIF=$AIHF_LAB/containers/vllm_v4.sif           # lab image, read-only use
 AGENTS_SIF=$AIHF_STORE/containers/python312.sif
 AGENTS_ENV=$AIHF_STORE/envs/agents
+
+eval "$(apptainer exec "$AGENTS_SIF" "$AGENTS_ENV/bin/python" -m aihf.scripts.model_env "$MODEL_CONFIG")"
+GOT=$(nvidia-smi -L | wc -l)
+if [ "$GOT" -ne "$GPUS" ]; then
+  echo "STOP: $SERVED_NAME needs $GPUS GPU(s) (TP $TP x PP $PP) but this job has $GOT: submit with --gres=gpu:$GPUS"
+  exit 1
+fi
 export HF_HOME=$AIHF_STORE/hf                         # never the lab space
 export HF_HUB_OFFLINE=1                               # load only the pinned snapshot, never download
 export NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1
@@ -55,7 +53,8 @@ VLLM_LOG=logs/vllm-${SLURM_JOB_ID}.log
 
 export AIHF_GIT_COMMIT=$(git rev-parse HEAD)
 echo "== job $SLURM_JOB_ID on $(hostname) ($SLURM_JOB_PARTITION), commit ${AIHF_GIT_COMMIT:0:7}, $(date -Is)"
-echo "== model $MODEL: $SERVED_NAME, tensor parallel $TP, pipeline parallel $PP"
+echo "== model $MODEL_CONFIG: $SERVED_NAME, tensor parallel $TP, pipeline parallel $PP"
+echo "== vLLM flags: ${VLLM_ARGS[*]}"
 nvidia-smi -L
 
 echo "== sha256 of the serving image (15 GB, takes under a minute)"
@@ -72,19 +71,11 @@ apptainer exec "$AGENTS_SIF" "$AGENTS_ENV/bin/python" -m aihf.scripts.leakage_pr
 
 echo "== starting vLLM on port $PORT (log: $VLLM_LOG)"
 START=$(date +%s)
-# --structured-outputs-config: no whitespace between JSON tokens in forced forms. It is a server
-# setting (vLLM's engines ignore the per-request field; job 289033), and needs a named backend.
+# Every server flag (parser, chat template, structured-outputs setting, ...) comes from the model
+# yaml's `vllm:` section via aihf.scripts.model_env (VLLM_ARGS), never from this script.
 apptainer exec --nv "$SERVE_SIF" vllm serve "$MODEL_DIR" \
-  --served-model-name "$SERVED_NAME" \
-  --dtype bfloat16 \
-  --tensor-parallel-size "$TP" --pipeline-parallel-size "$PP" \
-  --max-model-len 65536 \
-  --gpu-memory-utilization 0.90 \
-  --enable-prefix-caching \
-  --structured-outputs-config '{"backend": "xgrammar", "disable_any_whitespace": true}' \
-  --enable-auto-tool-choice --tool-call-parser llama3_json \
-  --chat-template configs/templates/tool_chat_template_llama3.1_json.jinja \
-  --seed 0 --host 127.0.0.1 --port "$PORT" > "$VLLM_LOG" 2>&1 &
+  --served-model-name "$SERVED_NAME" "${VLLM_ARGS[@]}" \
+  --host 127.0.0.1 --port "$PORT" > "$VLLM_LOG" 2>&1 &
 VLLM_PID=$!
 trap 'kill $VLLM_PID 2>/dev/null || true; wait $VLLM_PID 2>/dev/null || true' EXIT
 

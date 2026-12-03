@@ -30,7 +30,8 @@ from aihf.config import REPO, ExperimentConfig, ModelConfig, load_experiment
 from aihf.data.prices import coverage
 from aihf.graph.cell import run_cell
 from aihf.graph.setup import build_graph
-from aihf.llm import JsonlCallLog, make_chat_model
+from aihf.llm import JsonlCallLog
+from aihf.llm.roles import make_role_models
 from aihf.memory import DecisionLog
 from aihf.tools.archive import ArchiveSource
 from aihf.tools.logged import LoggedSource
@@ -209,12 +210,7 @@ def main(argv: list[str] | None = None) -> int:
 
     (cell_dir / "llm_log.jsonl").unlink(missing_ok=True)  # a re-run starts a fresh log
     call_log = JsonlCallLog(cell_dir / "llm_log.jsonl")
-    quick = make_chat_model(args.backend_url, experiment.quick_model,
-                            temperature=experiment.temperature,
-                            max_tokens=experiment.max_tokens, callbacks=[call_log])
-    deep = make_chat_model(args.backend_url, experiment.deep_model,
-                           temperature=experiment.temperature,
-                            max_tokens=experiment.max_tokens, callbacks=[call_log])
+    quick, deep = make_role_models(experiment, model, args.backend_url, callbacks=[call_log])
     report = run(experiment, model, ticker, args.date, quick_llm=quick, deep_llm=deep, data=archive,
                  cell_dir=cell_dir, memory_path=args.out / "memory.md",
                  extra={"backend_url": args.backend_url})

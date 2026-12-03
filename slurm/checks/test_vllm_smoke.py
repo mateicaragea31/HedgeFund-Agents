@@ -52,7 +52,16 @@ def llm(base_url, model_cfg) -> ChatOpenAI:
         max_tokens=256,
         timeout=120,
         max_retries=0,
+        # a model with modes (Qwen3.8) answers in its no_think mode here; thinking has its own
+        # checks in test_llm_client.py
+        extra_body=no_think(model_cfg),
     )
+
+
+def no_think(model_cfg: dict) -> dict | None:
+    """The model's no_think mode without its temperature (these checks run at 0), or None."""
+    mode = (model_cfg.get("modes") or {}).get("no_think") or {}
+    return {k: v for k, v in mode.items() if k != "temperature"} or None
 
 
 def test_health_and_version(base_url, model_cfg):

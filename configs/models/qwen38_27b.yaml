@@ -1,0 +1,57 @@
+# Phase 1b (CLAUDE.md §6.6): Qwen3.8-27B, dense, 64 layers (16 full attention + 48 linear
+# attention), with a vision tower we don't load. One H100, bf16 (the same precision as Llama).
+# Serving flags follow vLLM's Qwen3.8 recipe (recipes.vllm.ai/Qwen/Qwen3.8-27B, read 2026-12-03).
+
+name: qwen3.8-27b                        # name the vLLM server answers to
+profile: qwen-h100
+hf_repo: Qwen/Qwen3.8-27B
+# Lab `main` (2026-11-07). The weights were uploaded once, on 2026-08-13; later commits changed only
+# the README, generation_config and chat template, and all three lab snapshots point to the same
+# weight files (checked on FEP 2026-12-03: one fingerprint for all three).
+revision: 37561816e66b5b9153b1b64c10968c18c1e6f4a0
+path: ${AIHF_LAB}/.cache/models--Qwen--Qwen3.8-27B/snapshots/37561816e66b5b9153b1b64c10968c18c1e6f4a0
+# Qwen doesn't publish a knowledge cutoff (the model itself says "early 2025"). We use the weights'
+# release date: an upper bound, since frozen weights can't know anything after it. The runner then
+# refuses any window starting on or before it (CLAUDE.md §3.3); our window starts 2026-09-01.
+knowledge_cutoff: 2026-08-13
+
+hardware:
+  partition: dgxh100
+  gpus: 1
+  precision: bf16
+
+vllm:                                    # flags for `vllm serve` (vLLM 0.23.0, lab image vllm_v4.sif)
+  dtype: bfloat16
+  tensor_parallel_size: 1                # 52 GB of weights fit on one 80 GB GPU
+  max_model_len: 65536
+  gpu_memory_utilization: 0.90
+  enable_prefix_caching: true
+  structured_outputs_config: {backend: xgrammar, disable_any_whitespace: true}   # same as Llama: no free whitespace in forms
+  enable_auto_tool_choice: true
+  tool_call_parser: qwen3_coder          # Qwen3.8's tool-call format (recipe)
+  reasoning_parser: qwen3                # moves <think>...</think> out of the answer into its own field
+  language_model_only: true              # skip the vision tower: text only, more memory for the KV cache
+  seed: 0
+  # no chat_template: the model's own (chat_template.jinja in the snapshot) handles tools and thinking
+
+# The model card's recommended settings per mode (huggingface.co/Qwen/Qwen3.8-27B, "Best
+# Practices", read 2026-12-03), sent with every request of a role in that mode. generation_config.json
+# holds only the thinking ones, so the no_think role would otherwise run at T 1.0 (DEVIATIONS D18).
+# Thinking depth stays the model's default (reasoning_effort "xhigh").
+modes:
+  think:
+    chat_template_kwargs: {enable_thinking: true}
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 20
+    min_p: 0.0
+    presence_penalty: 0.0
+    repetition_penalty: 1.0
+  no_think:
+    chat_template_kwargs: {enable_thinking: false}
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20
+    min_p: 0.0
+    presence_penalty: 1.5
+    repetition_penalty: 1.0

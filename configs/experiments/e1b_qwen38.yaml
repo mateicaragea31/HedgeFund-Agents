@@ -1,0 +1,20 @@
+# Phase 1b (CLAUDE.md §6.6): Qwen3.8-27B on a window after its release. The paper's six tickers,
+# upstream's defaults (4 analysts, 1 debate round, 1 risk round), memory on, 3 repeats.
+# Thinking mirrors the paper (o1-preview only for the deep roles): the two judges think, everyone
+# else answers directly; each mode with the model card's sampling settings (DEVIATIONS D18).
+name: e1b_qwen38_sep_nov_2026
+phase: 1
+tickers: [AAPL, GOOGL, AMZN, MSFT, NVDA, META]
+window: {start: 2026-09-01, end: 2026-11-30}
+model_profile: configs/models/qwen38_27b.yaml        # released 2026-08-13 (used as knowledge_cutoff); 1 GPU
+quick_model: qwen3.8-27b
+deep_model: qwen3.8-27b
+analysts: [market, social, news, fundamentals]
+max_debate_rounds: 1
+max_risk_discuss_rounds: 1
+memory: true
+holding_period_days: 5
+sampling: {temperature: model_default}               # = each mode's own temperature (model card)
+repeats: 3
+quick_settings: {mode: no_think}                     # analysts, researchers, trader, risk debaters, reflection: 4,096-token cap (D15)
+deep_settings: {mode: think, max_tokens: 16384}      # Research Manager, Portfolio Manager: thinking counts toward the cap

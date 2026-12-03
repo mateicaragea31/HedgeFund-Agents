@@ -30,7 +30,8 @@ class WorkerConfig:
 def work(cfg: WorkerConfig, job: CellJob) -> None:
     """The child process: run one cell, exit 1 if it failed."""
     from aihf.config import load_experiment
-    from aihf.llm import JsonlCallLog, make_chat_model
+    from aihf.llm import JsonlCallLog
+    from aihf.llm.roles import make_role_models
     from aihf.scripts.run_cell import run
     from aihf.tools.archive import ArchiveSource
 
@@ -40,10 +41,7 @@ def work(cfg: WorkerConfig, job: CellJob) -> None:
     experiment, model = load_experiment(Path(cfg.experiment_path))
     (job.cell_dir / "llm_log.jsonl").unlink(missing_ok=True)  # an attempt starts a fresh log
     log = JsonlCallLog(job.cell_dir / "llm_log.jsonl")
-    quick = make_chat_model(cfg.backend_url, experiment.quick_model, temperature=experiment.temperature,
-                            max_tokens=experiment.max_tokens, callbacks=[log])
-    deep = make_chat_model(cfg.backend_url, experiment.deep_model, temperature=experiment.temperature,
-                           max_tokens=experiment.max_tokens, callbacks=[log])
+    quick, deep = make_role_models(experiment, model, cfg.backend_url, callbacks=[log])
     report = run(experiment, model, job.ticker, job.trade_date, quick_llm=quick, deep_llm=deep,
                  data=ArchiveSource(Path(cfg.archive_root)), cell_dir=job.cell_dir,
                  past_context=job.past_context, extra={"backend_url": cfg.backend_url})

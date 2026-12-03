@@ -1,6 +1,6 @@
 #!/bin/bash
 # §6.3 backtest: serve the experiment's model, run one repeat of the experiment in waves.
-# Model path, name and GPU layout come from the yaml files (aihf.scripts.model_env).
+# Model path, name, GPU layout and every vLLM flag come from the yaml files (aihf.scripts.model_env).
 # Output: results/<run_id>/ (see src/aihf/scripts/run_backtest.py). Exit 3 = deadline: submit again.
 #
 # Submit from FEP (EXPERIMENT is required; REPEAT defaults to 0; DATES limits a test run;
@@ -49,6 +49,7 @@ export AIHF_GIT_COMMIT=$(git rev-parse HEAD)
 if [ -z "$(git status --porcelain --untracked-files=no)" ]; then export AIHF_GIT_CLEAN=1; else export AIHF_GIT_CLEAN=0; fi
 echo "== job $SLURM_JOB_ID on $(hostname) ($SLURM_JOB_PARTITION), commit ${AIHF_GIT_COMMIT:0:7} (clean=$AIHF_GIT_CLEAN), $(date -Is)"
 echo "== $EXPERIMENT repeat $REPEAT${DATES:+, first $DATES dates}; model $SERVED_NAME, TP $TP x PP $PP"
+echo "== vLLM flags: ${VLLM_ARGS[*]}"
 nvidia-smi -L
 
 echo "== sha256 of the serving image"
@@ -65,19 +66,11 @@ apptainer exec "$AGENTS_SIF" "$AGENTS_PY" -m aihf.scripts.run_backtest --experim
 
 echo "== starting vLLM on port $PORT (log: $VLLM_LOG)"
 START=$(date +%s)
-# --structured-outputs-config: no whitespace between JSON tokens in forced forms. It is a server
-# setting (vLLM's engines ignore the per-request field; job 289033), and needs a named backend.
+# Every server flag (parser, chat template, structured-outputs setting, ...) comes from the model
+# yaml's `vllm:` section via aihf.scripts.model_env (VLLM_ARGS), never from this script.
 apptainer exec --nv "$SERVE_SIF" vllm serve "$MODEL_DIR" \
-  --served-model-name "$SERVED_NAME" \
-  --dtype bfloat16 \
-  --tensor-parallel-size "$TP" --pipeline-parallel-size "$PP" \
-  --max-model-len "$MAX_MODEL_LEN" \
-  --gpu-memory-utilization 0.90 \
-  --enable-prefix-caching \
-  --structured-outputs-config '{"backend": "xgrammar", "disable_any_whitespace": true}' \
-  --enable-auto-tool-choice --tool-call-parser llama3_json \
-  --chat-template "$CHAT_TEMPLATE" \
-  --seed 0 --host 127.0.0.1 --port "$PORT" > "$VLLM_LOG" 2>&1 &
+  --served-model-name "$SERVED_NAME" "${VLLM_ARGS[@]}" \
+  --host 127.0.0.1 --port "$PORT" > "$VLLM_LOG" 2>&1 &
 VLLM_PID=$!
 trap 'kill $VLLM_PID 2>/dev/null || true; wait $VLLM_PID 2>/dev/null || true' EXIT
 

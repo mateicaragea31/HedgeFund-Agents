@@ -27,7 +27,8 @@ from aihf.backtest.plan import run_id, trade_dates, waves
 from aihf.backtest.runner import Runner, summarize
 from aihf.config import REPO, load_experiment
 from aihf.data.prices import price_file
-from aihf.llm import JsonlCallLog, make_chat_model
+from aihf.llm import JsonlCallLog
+from aihf.llm.roles import make_role_models
 from aihf.memory import DecisionLog, settle_pending
 from aihf.scripts.run_cell import git_info
 
@@ -112,9 +113,9 @@ def main(argv: list[str] | None = None) -> int:
     memory = DecisionLog(run_dir / "memory.md") if experiment.memory else None
     settle = None
     if memory is not None:
-        reflector = make_chat_model(args.backend_url, experiment.quick_model, temperature=experiment.temperature,
-                                    max_tokens=experiment.max_tokens,
-                                    callbacks=[JsonlCallLog(run_dir / "reflections.jsonl")])
+        # The quick model writes the reflections (upstream), in the quick role's mode.
+        reflector, _ = make_role_models(experiment, model, args.backend_url,
+                                        callbacks=[JsonlCallLog(run_dir / "reflections.jsonl")])
 
         def settle() -> int:
             return settle_pending(memory, reflector, archive, holding_days=experiment.holding_period_days)

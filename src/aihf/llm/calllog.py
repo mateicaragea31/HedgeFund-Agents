@@ -17,7 +17,8 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage
 
 # Sampling settings worth keeping with every call, for reproducibility.
-_PARAMS = ("temperature", "max_tokens", "max_completion_tokens", "seed", "reasoning_effort")
+_PARAMS = ("temperature", "max_tokens", "max_completion_tokens", "seed", "reasoning_effort",
+           "top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty", "chat_template_kwargs")
 
 
 def _message(m: BaseMessage) -> dict:
