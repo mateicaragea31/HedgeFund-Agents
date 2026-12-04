@@ -17,5 +17,10 @@ memory: true
 holding_period_days: 5
 sampling: {temperature: model_default}               # = each mode's own temperature (model card)
 repeats: 3
-quick_settings: {mode: no_think}                     # analysts, researchers, trader, risk debaters, reflection: 4,096-token cap (D15)
-deep_settings: {mode: think, max_tokens: 16384}      # Research Manager, Portfolio Manager: thinking counts toward the cap
+# Answer caps (DEVIATIONS D15, D18), measured on the first wave (job 315917): at 4,096 the
+# Fundamentals Analyst's report was cut in 27 of 30 cells (real reports of ~10-12k characters, not
+# loops); at 16,384 one Portfolio Manager spent everything on thinking. Prompts stay below 34k
+# tokens, so prompt + cap fits max_model_len (65,536).
+max_tokens: 8192                                     # every role without its own cap (same in e1b_llama70b)
+quick_settings: {mode: no_think}                     # analysts, researchers, trader, risk debaters, reflections
+deep_settings: {mode: think, max_tokens: 32768}      # Research Manager, Portfolio Manager: thinking counts toward the cap

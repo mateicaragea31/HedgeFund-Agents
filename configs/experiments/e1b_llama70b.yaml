@@ -16,3 +16,4 @@ memory: true
 holding_period_days: 5
 sampling: {temperature: model_default}
 repeats: 3
+max_tokens: 8192                                     # same answer cap as e1b_qwen38's direct-answer roles (D15)
